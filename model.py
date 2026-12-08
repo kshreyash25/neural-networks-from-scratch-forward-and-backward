@@ -21,8 +21,14 @@ def numerical_gradient(f, x, eps=1e-5):
     return grad
     pass
 
-# Step 2 - gradient_check (not yet solved)
-# TODO: implement
+# Step 2 - gradient_check
+def gradient_check(analytic_grad, numeric_grad, tol=1e-5):
+    # TODO: Return max relative error between analytic and numeric gradients.
+    diff=np.abs(analytic_grad-numeric_grad)
+    mx=np.maximum(np.abs(analytic_grad),np.abs(numeric_grad))
+    mx=np.maximum(tol,mx)
+    e=np.max(diff/mx)
+    return float(e)
 
 # Step 3 - make_dense (not yet solved)
 # TODO: implement
