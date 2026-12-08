@@ -30,8 +30,46 @@ def gradient_check(analytic_grad, numeric_grad, tol=1e-5):
     e=np.max(diff/mx)
     return float(e)
 
-# Step 3 - make_dense (not yet solved)
-# TODO: implement
+# Step 3 - make_dense
+def make_dense(in_dim, out_dim, weight_init_fn):
+    """Create a fully connected layer.
+
+    Inputs:
+      in_dim: int, input feature size
+      out_dim: int, output feature size
+      weight_init_fn: callable(in_dim, out_dim) -> (W, b)
+
+    Returns layer dict with keys:
+      params: {'W': (in_dim, out_dim), 'b': (out_dim,)}
+      forward(x) -> (y, cache) with y shape (batch, out_dim)
+      backward(dout, cache) -> (dx, grads) with grads {'W', 'b'}
+        Analytic dx/dW/db must match numerical_gradient via gradient_check.
+    """
+    # TODO: your approach here
+    W,b=weight_init_fn(in_dim,out_dim)
+    params={}
+    params["W"]=W
+    params["b"]=b
+    def forward(x):
+      y=x@W+b
+      cache=(x,W)
+      return y,cache
+    def backward(dout,cache):
+      x=cache[0]
+      W=cache[1]
+      dx=dout@W.T
+      dw=x.T@dout
+      db=np.sum(dout,axis=0)
+      grads={}
+      grads["W"]=dw
+      grads["b"]=db
+      return dx,grads
+    return {
+        "params": params,
+        "forward": forward,
+        "backward": backward
+    }
+    pass
 
 # Step 4 - make_activation (not yet solved)
 # TODO: implement
