@@ -129,8 +129,40 @@ def initialize_weights(in_dim, out_dim, scheme='he'):
     return W,b
     pass
 
-# Step 6 - make_loss (not yet solved)
-# TODO: implement
+# Step 6 - make_loss
+def make_loss(kind='cross_entropy'):
+    """Return a classification loss_fn(logits, labels) -> (loss, d_logits).
+
+    Inputs to loss_fn:
+      logits: (batch, C) float array of raw class scores
+      labels: (batch,) int array of class indices in [0, C)
+    Outputs:
+      loss: Python float, mean scalar loss over the batch (finite)
+      d_logits: (batch, C) gradient of loss w.r.t. logits (finite)
+    Must pass gradient_check, be minimized by confident correct predictions,
+    and stay finite under saturated logits.
+    """
+    # TODO: your approach here
+
+    def loss_fn(logits, labels):
+        m, n = logits.shape
+
+        mx = np.max(logits, axis=1, keepdims=True)
+        logits = logits - mx
+
+        exp_logits = np.exp(logits)
+        s = np.sum(exp_logits, axis=1, keepdims=True)
+
+        probs = exp_logits / s
+
+        log_probs = logits - np.log(s)
+        loss = float(-np.mean(log_probs[np.arange(m), labels]))
+
+        bck = (probs - np.eye(n)[labels]) / m
+
+        return loss, bck
+
+    return loss_fn
 
 # Step 7 - make_sequential (not yet solved)
 # TODO: implement
