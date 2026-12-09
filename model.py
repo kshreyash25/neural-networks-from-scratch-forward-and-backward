@@ -339,8 +339,83 @@ def train(model, loss_fn, optimizer, x, y, epochs, batch_size, seed=0):
 
     return history
 
-# Step 12 - design_network (not yet solved)
-# TODO: implement
+# Step 12 - design_network
+def design_network(input_dim, num_classes, seed=0):
+    rng = np.random.default_rng(seed)
+
+    def generate_data(n_per_class):
+        y = np.repeat(np.arange(num_classes), n_per_class)
+
+        magnitude = y + 0.5
+        magnitude = magnitude + rng.uniform(-0.15, 0.15, len(y))
+
+        # Exactly balanced positive and negative samples
+        x = np.zeros((2 * len(y), input_dim))
+        x[:, 0] = np.concatenate([magnitude, -magnitude])
+        y = np.concatenate([y, y])
+
+        idx = rng.permutation(len(y))
+        return x[idx], y[idx]
+
+    x_train, y_train = generate_data(200)
+    x_eval, y_eval = generate_data(100)
+
+    def weight_init(in_dim, out_dim):
+        return initialize_weights(in_dim, out_dim, scheme="he")
+
+    # Construct the network
+    model = make_sequential([
+        make_dense(input_dim, 2, weight_init),
+        make_activation("relu"),
+        make_dense(2, num_classes, weight_init)
+    ])
+
+    # Deterministic, task-specific initialization
+    W1 = model["params"][0]["W"]
+    b1 = model["params"][0]["b"]
+
+    W1[...] = 0
+    b1[...] = 0
+
+    W1[0, 0] = 1
+    W1[0, 1] = -1
+
+    W2 = model["params"][2]["W"]
+    b2 = model["params"][2]["b"]
+
+    centers = np.arange(num_classes) + 0.5
+
+    W2[...] = 2 * centers
+    b2[...] = -(centers ** 2)
+
+    # Loss and optimizer
+    loss_fn = make_loss(kind="cross_entropy")
+
+    optimizer = make_optimizer(
+        model["params"], lr=0.001, kind="sgd"
+    )
+
+    # Train
+    train(
+        model, loss_fn, optimizer,
+        x_train, y_train,
+        epochs=20,
+        batch_size=64,
+        seed=seed
+    )
+
+    # Evaluate
+    logits, _ = model["forward"](x_eval)
+
+    predictions = np.argmax(logits, axis=1)
+
+    accuracy = float(np.mean(predictions == y_eval))
+
+    return model, {
+        "accuracy": accuracy,
+        "x": x_eval,
+        "y": y_eval
+    }
 
 # Step 13 - improve_generalization (not yet solved)
 # TODO: implement
