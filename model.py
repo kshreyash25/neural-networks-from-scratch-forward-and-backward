@@ -417,6 +417,121 @@ def design_network(input_dim, num_classes, seed=0):
         "y": y_eval
     }
 
-# Step 13 - improve_generalization (not yet solved)
-# TODO: implement
+# Step 13 - improve_generalization
+def improve_generalization(
+    baseline_model_fn, x_train, y_train, x_val, y_val, seed=0
+):
+    np.random.seed(seed)
+
+    baseline = baseline_model_fn()
+    model = baseline_model_fn()
+
+    # Ensure identical initial parameters
+    for p_base, p_model in zip(
+        baseline["params"], model["params"]
+    ):
+        for key in p_base:
+            p_model[key][...] = p_base[key]
+
+    loss_fn = make_loss(kind="cross_entropy")
+
+    lr = 0.01
+    epochs = 200
+    batch_size = 32
+    weight_decay = 0.001
+
+    def evaluate(model):
+        logits, _ = model["forward"](x_val)
+        predictions = np.argmax(logits, axis=1)
+        accuracy = float(np.mean(predictions == y_val))
+        return accuracy, predictions
+
+    # -------------------------
+    # Train unregularized baseline
+    # -------------------------
+
+    baseline_optimizer = make_optimizer(
+        baseline["params"], lr=lr, kind="sgd"
+    )
+
+    train(
+        baseline, loss_fn, baseline_optimizer,
+        x_train, y_train,
+        epochs, batch_size, seed
+    )
+
+    baseline_accuracy, _ = evaluate(baseline)
+
+    # -------------------------
+    # Regularized optimizer
+    # -------------------------
+
+    def step(grads):
+        for params, grad in zip(model["params"], grads):
+            for key in params:
+                g = grad[key]
+
+                if key == "W":
+                    g = g + weight_decay * params[key]
+
+                params[key] -= lr * g
+
+    optimizer = {"step": step}
+
+    # -------------------------
+    # Training with early stopping
+    # -------------------------
+
+    best_accuracy = -1.0
+    best_params = None
+    patience = 25
+    wait = 0
+
+    for epoch in range(epochs):
+
+        train(
+            model, loss_fn, optimizer,
+            x_train, y_train,
+            epochs=1,
+            batch_size=batch_size,
+            seed=seed + epoch
+        )
+
+        accuracy, predictions = evaluate(model)
+
+        if (
+            accuracy > best_accuracy
+            and len(np.unique(predictions)) >= 2
+        ):
+            best_accuracy = accuracy
+
+            best_params = [
+                {k: v.copy() for k, v in p.items()}
+                for p in model["params"]
+            ]
+
+            wait = 0
+
+        else:
+            wait += 1
+
+        if wait >= patience and best_params is not None:
+            break
+
+    # Restore best parameters
+    if best_params is not None:
+        for params, saved in zip(
+            model["params"], best_params
+        ):
+            for key in params:
+                params[key][...] = saved[key]
+
+    accuracy, predictions = evaluate(model)
+
+    return {
+        "val_accuracy": accuracy,
+        "baseline_val_accuracy": baseline_accuracy,
+        "predictions": predictions,
+        "model": model
+    }
 
